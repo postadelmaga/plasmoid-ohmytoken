@@ -41,60 +41,83 @@ def _api_call(port, csrf, method, body=None):
     except:
         return None
 
-# --- Find language server ---
+# --- Find a running Antigravity language server (IDE or agy-cli) ---
+# Both the Antigravity IDE and the antigravity-cli ('agy') expose the same
+# LanguageServerService HTTP API on a random localhost port. The IDE passes a
+# --csrf_token on its cmdline; the CLI's server accepts requests without one.
 csrf = ""
 port = 0
 ls_pid = 0
-try:
-    result = subprocess.run(["pgrep", "-af", "language_server_linux_x64"], capture_output=True, text=True, timeout=2)
-    for line in result.stdout.strip().split("\n"):
-        if not line or "pgrep" in line:
-            continue
-        parts = line.split(None, 1)
-        if not parts:
-            continue
-        ls_pid = int(parts[0])
-        cmdline = parts[1] if len(parts) > 1 else ""
-        # Extract CSRF token (not extension_server_csrf_token)
-        m = re.search(r'(?<!\w)--csrf_token\s+(\S+)', cmdline)
-        if m:
-            csrf = m.group(1)
-        else:
-            # Fallback: read from /proc/pid/cmdline directly
-            try:
-                with open(f"/proc/{ls_pid}/cmdline") as cf:
-                    args = cf.read().split('\0')
-                for ai in range(len(args) - 1):
-                    if args[ai] == "--csrf_token":
-                        csrf = args[ai + 1]
-                        break
-            except:
-                pass
-        break
-except:
-    pass
 
-if ls_pid and csrf:
-    # Find HTTP port via ss
+
+def _csrf_for(pid, cmdline=""):
+    m = re.search(r'(?<!\w)--csrf_token\s+(\S+)', cmdline)
+    if m:
+        return m.group(1)
     try:
-        result = subprocess.run(["ss", "-tlnp"], capture_output=True, text=True, timeout=2)
-        for line in result.stdout.strip().split("\n"):
-            if f"pid={ls_pid}" in line:
-                m = re.search(r':(\d+)\s', line)
-                if m:
-                    test_port = int(m.group(1))
-                    # Test if it responds to HTTP
-                    try:
-                        resp = _api_call(test_port, csrf, "GetUserStatus")
-                        if resp and "userStatus" in resp:
-                            port = test_port
-                            break
-                    except:
-                        continue
+        with open(f"/proc/{pid}/cmdline") as cf:
+            args = cf.read().split('\0')
+        for ai in range(len(args) - 1):
+            if args[ai] == "--csrf_token":
+                return args[ai + 1]
     except:
         pass
+    return ""
 
-if not port or not csrf:
+
+def _find_candidates():
+    """Collect (pid, csrf) for every running Antigravity server."""
+    cands = []
+    # IDE language server — needs the CSRF token from its cmdline
+    try:
+        r = subprocess.run(["pgrep", "-af", "language_server_linux_x64"],
+                           capture_output=True, text=True, timeout=2)
+        for line in r.stdout.strip().split("\n"):
+            if not line or "pgrep" in line:
+                continue
+            parts = line.split(None, 1)
+            if not parts:
+                continue
+            pid = int(parts[0])
+            cands.append((pid, _csrf_for(pid, parts[1] if len(parts) > 1 else "")))
+    except:
+        pass
+    # antigravity-cli ('agy') — same API, no CSRF required
+    try:
+        r = subprocess.run(["pgrep", "-x", "agy"], capture_output=True, text=True, timeout=2)
+        for pid in r.stdout.split():
+            cands.append((int(pid), ""))
+    except:
+        pass
+    return cands
+
+
+try:
+    ss_out = subprocess.run(["ss", "-tlnp"], capture_output=True, text=True, timeout=2).stdout
+except:
+    ss_out = ""
+
+for cand_pid, cand_csrf in _find_candidates():
+    cand_ports = []
+    for line in ss_out.split("\n"):
+        if f"pid={cand_pid}" in line:
+            m = re.search(r':(\d+)\s', line)
+            if m:
+                cand_ports.append(int(m.group(1)))
+    for test_port in cand_ports:
+        try:
+            resp = _api_call(test_port, cand_csrf, "GetUserStatus")
+            if resp and "userStatus" in resp:
+                port = test_port
+                csrf = cand_csrf
+                ls_pid = cand_pid
+                break
+        except:
+            continue
+    if port:
+        break
+
+if not port:
     print(json.dumps({"error": "Antigravity not running or language server not found"}))
     sys.exit(0)
 

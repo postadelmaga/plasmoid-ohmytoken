@@ -1,0 +1,977 @@
+{
+    "sessions": {
+        "active": 2,
+        "total": 28
+    },
+    "tokens": {
+        "today": {
+            "input": 17448678,
+            "output": 129341,
+            "cache_read": 7287155,
+            "cache_write": 1212539
+        },
+        "week": {
+            "input": 17485794,
+            "output": 129571,
+            "cache_read": 7287155,
+            "cache_write": 1212539
+        },
+        "month": {
+            "input": 27613624,
+            "output": 280735,
+            "cache_read": 12259609,
+            "cache_write": 1233414
+        },
+        "total": {
+            "input": 29270966,
+            "output": 303916,
+            "cache_read": 12841498,
+            "cache_write": 1277315
+        }
+    },
+    "throughput": {
+        "rate_output_5m": 98376,
+        "rate_output_30m": 157146,
+        "rate_all_5m": 26232503,
+        "rate_all_30m": 27110705
+    },
+    "daily_tokens": [
+        {
+            "day": "2026-03-23",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-24",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-26",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-27",
+            "input": 37116,
+            "output": 230
+        },
+        {
+            "day": "2026-03-28",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-29",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "day": "2026-03-30",
+            "input": 25948372,
+            "output": 129341
+        }
+    ],
+    "fine_tokens": [
+        {
+            "t": "08:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "08:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "09:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "10:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "11:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "12:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "13:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "14:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:15",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:20",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "15:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "16:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "16:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "16:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "16:15",
+            "input": 222907,
+            "output": 2882
+        },
+        {
+            "t": "16:20",
+            "input": 626614,
+            "output": 3075
+        },
+        {
+            "t": "16:25",
+            "input": 885606,
+            "output": 3079
+        },
+        {
+            "t": "16:30",
+            "input": 556312,
+            "output": 1465
+        },
+        {
+            "t": "16:35",
+            "input": 925835,
+            "output": 2953
+        },
+        {
+            "t": "16:40",
+            "input": 1007876,
+            "output": 2250
+        },
+        {
+            "t": "16:45",
+            "input": 245218,
+            "output": 329
+        },
+        {
+            "t": "16:50",
+            "input": 123807,
+            "output": 559
+        },
+        {
+            "t": "16:55",
+            "input": 505489,
+            "output": 2649
+        },
+        {
+            "t": "17:00",
+            "input": 1133646,
+            "output": 2732
+        },
+        {
+            "t": "17:05",
+            "input": 770707,
+            "output": 2533
+        },
+        {
+            "t": "17:10",
+            "input": 775374,
+            "output": 4430
+        },
+        {
+            "t": "17:15",
+            "input": 342213,
+            "output": 1608
+        },
+        {
+            "t": "17:20",
+            "input": 143251,
+            "output": 1601
+        },
+        {
+            "t": "17:25",
+            "input": 86962,
+            "output": 594
+        },
+        {
+            "t": "17:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "17:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "17:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "17:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "17:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "17:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:00",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:10",
+            "input": 83818,
+            "output": 1823
+        },
+        {
+            "t": "18:15",
+            "input": 42970,
+            "output": 777
+        },
+        {
+            "t": "18:20",
+            "input": 507814,
+            "output": 2990
+        },
+        {
+            "t": "18:25",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:30",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:35",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:40",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:45",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:50",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "18:55",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "19:00",
+            "input": 210755,
+            "output": 3709
+        },
+        {
+            "t": "19:05",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "19:10",
+            "input": 0,
+            "output": 0
+        },
+        {
+            "t": "19:15",
+            "input": 137320,
+            "output": 647
+        },
+        {
+            "t": "19:20",
+            "input": 584916,
+            "output": 1266
+        },
+        {
+            "t": "19:25",
+            "input": 413094,
+            "output": 1524
+        },
+        {
+            "t": "19:30",
+            "input": 102485,
+            "output": 221
+        },
+        {
+            "t": "19:35",
+            "input": 673334,
+            "output": 3262
+        },
+        {
+            "t": "19:40",
+            "input": 950687,
+            "output": 1953
+        },
+        {
+            "t": "19:45",
+            "input": 2734910,
+            "output": 3408
+        },
+        {
+            "t": "19:50",
+            "input": 2920595,
+            "output": 6687
+        },
+        {
+            "t": "19:55",
+            "input": 2338411,
+            "output": 24905
+        },
+        {
+            "t": "20:00",
+            "input": 1430442,
+            "output": 20870
+        },
+        {
+            "t": "20:05",
+            "input": 2284560,
+            "output": 14296
+        },
+        {
+            "t": "20:10",
+            "input": 1100256,
+            "output": 5462
+        },
+        {
+            "t": "20:15",
+            "input": 1080188,
+            "output": 2802
+        }
+    ],
+    "recent_sessions": [
+        {
+            "id": "ses_2c01e8ba",
+            "title": "Aggiungere metrica OpenCode",
+            "tokens": 6431831,
+            "input": 6407819,
+            "output": 24012,
+            "model": "claude-sonnet-4-6",
+            "provider": "anthropic",
+            "duration_min": 22.0
+        },
+        {
+            "id": "ses_2c03f7dc",
+            "title": "New session - 2026-03-30T17:17:54.105Z",
+            "tokens": 7011717,
+            "input": 6998823,
+            "output": 12894,
+            "model": "claude-sonnet-4-6",
+            "provider": "anthropic",
+            "duration_min": 38.7
+        },
+        {
+            "id": "ses_2c02cf7b",
+            "title": "New session - 2026-03-30T17:38:08.068Z",
+            "tokens": 475067,
+            "input": 472488,
+            "output": 2579,
+            "model": "claude-opus-4-6",
+            "provider": "anthropic",
+            "duration_min": 1.6
+        },
+        {
+            "id": "ses_2c038381",
+            "title": "New session - 2026-03-30T17:25:50.690Z",
+            "tokens": 517324,
+            "input": 515579,
+            "output": 1745,
+            "model": "claude-opus-4-6",
+            "provider": "anthropic",
+            "duration_min": 4.5
+        },
+        {
+            "id": "ses_2c04fce8",
+            "title": "GitHub open tasks review (task status)",
+            "tokens": 214464,
+            "input": 210755,
+            "output": 3709,
+            "model": "nemotron-3-super-free",
+            "provider": "opencode",
+            "duration_min": 3.9
+        },
+        {
+            "id": "ses_2c07479c",
+            "title": "Modalit\u00e0 Zen non funziona con C++ nel plasmoide",
+            "tokens": 510804,
+            "input": 507814,
+            "output": 2990,
+            "model": "nemotron-3-super-free",
+            "provider": "opencode",
+            "duration_min": 5.6
+        },
+        {
+            "id": "ses_2c0ab6ff",
+            "title": "Oh My OpenAgent install and config guide",
+            "tokens": 374922,
+            "input": 369947,
+            "output": 4975,
+            "model": "nemotron-3-super-free",
+            "provider": "opencode",
+            "duration_min": 56.8
+        },
+        {
+            "id": "ses_2c0e6b16",
+            "title": "Plasmashell CPU usage investigation in Italian",
+            "tokens": 8139022,
+            "input": 8108658,
+            "output": 30364,
+            "model": "nemotron-3-super-free",
+            "provider": "opencode",
+            "duration_min": 62.6
+        }
+    ],
+    "models_used": {
+        "big-pickle": {
+            "input": 540337,
+            "output": 5323,
+            "provider": "opencode"
+        },
+        "claude-haiku-4.5": {
+            "input": 4242322,
+            "output": 40484,
+            "provider": "github-copilot"
+        },
+        "nvidia/nemotron-3-nano-30b-a3b:free": {
+            "input": 239769,
+            "output": 9679,
+            "provider": "openrouter"
+        },
+        "kimi-k2.5-free": {
+            "input": 684262,
+            "output": 7131,
+            "provider": "opencode"
+        },
+        "mistralai/mistral-large-3-675b-instruct-2512": {
+            "input": 229995,
+            "output": 1298,
+            "provider": "nvidia"
+        },
+        "grok-code-fast-1": {
+            "input": 379800,
+            "output": 3143,
+            "provider": "github-copilot"
+        },
+        "z-ai/glm5": {
+            "input": 4312026,
+            "output": 18700,
+            "provider": "nvidia"
+        },
+        "mimo-v2-flash-free": {
+            "input": 911707,
+            "output": 3955,
+            "provider": "opencode"
+        },
+        "nemotron-3-super-free": {
+            "input": 15061247,
+            "output": 126670,
+            "provider": "opencode"
+        },
+        "mistralai/ministral-14b-instruct-2512": {
+            "input": 37116,
+            "output": 230,
+            "provider": "nvidia"
+        },
+        "claude-opus-4-6": {
+            "input": 4226593,
+            "output": 30463,
+            "provider": "anthropic"
+        },
+        "claude-sonnet-4-6": {
+            "input": 10500558,
+            "output": 21840,
+            "provider": "anthropic"
+        },
+        "claude-haiku-4-5": {
+            "input": 1445317,
+            "output": 30101,
+            "provider": "anthropic"
+        },
+        "gemini-3.1-pro-preview": {
+            "input": 578730,
+            "output": 4899,
+            "provider": "google"
+        }
+    },
+    "active_sessions": [
+        {
+            "pid": 296359,
+            "pids": [
+                296359,
+                296568,
+                296569
+            ],
+            "cmd": "opencode -s ses_2c03f7dc6ffePlSNhqeHYG4aFT"
+        },
+        {
+            "pid": 299690,
+            "pids": [
+                299690,
+                299844,
+                299845,
+                312762
+            ],
+            "cmd": "opencode -s ses_2c01e8ba6ffei9I3FshNNr83Wv"
+        }
+    ]
+}

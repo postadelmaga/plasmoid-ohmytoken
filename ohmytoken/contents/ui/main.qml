@@ -24,7 +24,6 @@ PlasmoidItem {
     property string geminiApiKey: plasmoid.configuration.geminiApiKey || ""
     property string compactStyle: plasmoid.configuration.compactStyle || "ring"
     property bool enableClaude: plasmoid.configuration.enableClaude !== false
-    property bool enableGeminiCli: plasmoid.configuration.enableGeminiCli !== false
     property bool enableAntigravity: plasmoid.configuration.enableAntigravity !== false
     property bool enableGeminiApi: plasmoid.configuration.enableGeminiApi === true
 
@@ -74,6 +73,20 @@ PlasmoidItem {
     property double sessionInputUsed: 0
     property double sessionOutputUsed: 0
 
+    // ── Real Anthropic usage limits (downloaded from api.anthropic.com) ──
+    property bool claudeUsageOk: false
+    property string claudeUsageError: ""
+    property int claudeSessionPct: 0          // 5-hour window utilization %
+    property double claudeSessionResetMs: 0
+    property string claudeSessionSeverity: "normal"
+    property int claudeWeekPct: 0             // 7-day utilization %
+    property double claudeWeekResetMs: 0
+    property string claudeWeekSeverity: "normal"
+    property int claudeWeekOpusPct: -1        // -1 = not present on plan
+    property double claudeWeekOpusResetMs: 0
+    property int claudeWeekSonnetPct: -1
+    property double claudeWeekSonnetResetMs: 0
+
     // ── Gemini API state ──
     property bool geminiLoading: false
     property bool geminiOk: false
@@ -85,45 +98,6 @@ PlasmoidItem {
     property double geminiTokRemaining: 0
     property var geminiModels: []
     property bool geminiRateLimited: false
-
-    // ── Gemini CLI state ──
-    property bool gcliLoading: false
-    property string gcliAccount: ""
-    property string gcliTier: ""
-    property int gcliReqToday: 0
-    property int gcliReqLimit: 1000
-    property int gcliActiveSessions: 0
-    property int gcliTotalSessions: 0
-    property int gcliPromptsToday: 0
-    property int gcliPromptsWeek: 0
-    property int gcliPromptsMonth: 0
-    property double gcliTokInToday: 0
-    property double gcliTokOutToday: 0
-    property double gcliTokInWeek: 0
-    property double gcliTokOutWeek: 0
-    property double gcliTokInMonth: 0
-    property double gcliTokOutMonth: 0
-    property double gcliTokCachedMonth: 0
-    property double gcliTokThoughtsMonth: 0
-    property var gcliDailyTokens: []
-    property var gcliFineTokens: []
-    property var gcliRecentSessions: []
-    property var gcliActiveSessionsList: []
-    property var gcliModelsUsed: ({})
-
-    // ── Gemini CLI throughput & realtime ──
-    property real gcliRateOutput5m: 0
-    property real gcliRateOutput30m: 0
-    property real gcliRateAll5m: 0
-    property real gcliRateAll30m: 0
-    property var _gcliPids: []
-    property var _gcliPrevRchar: ({})
-    property real gcliInstantRate: 0
-    property int _gcliIdleTicks: 0
-    property int _gcliActiveSince: 0
-    property real _gcliPeakBps: 10000
-    readonly property real gcliInstantAllRate: gcliInstantRate * (gcliRateAll5m > 0 ? gcliRateAll5m : gcliRateAll30m)
-    readonly property real gcliInstantOutputRate: gcliInstantRate * (gcliRateOutput5m > 0 ? gcliRateOutput5m : gcliRateOutput30m)
 
     // ── Antigravity state ──
     property bool agLoading: false
@@ -308,12 +282,11 @@ PlasmoidItem {
             } else if (source.indexOf("antigravity_stats") >= 0) {
                 if (stdout) { try { updateAntigravity(JSON.parse(stdout)) } catch(e) { console.log("Antigravity parse error:", e) } }
                 agLoading = false
-            } else if (source.indexOf("gemini_local_stats") >= 0) {
-                if (stdout) { try { updateGeminiCli(JSON.parse(stdout)) } catch(e) { console.log("GeminiCLI parse error:", e) } }
-                gcliLoading = false
             } else if (source.indexOf("gemini") >= 0) {
                 if (stdout) { try { updateGemini(JSON.parse(stdout)) } catch(e) { console.log("Gemini parse error:", e) } }
                 geminiLoading = false
+            } else if (source.indexOf("anthropic_usage") >= 0) {
+                if (stdout) { try { updateClaudeUsage(JSON.parse(stdout)) } catch(e) { console.log("Claude usage parse error:", e) } }
             } else {
                 if (stdout) { try { updateClaude(JSON.parse(stdout)) } catch(e) { console.log("Claude parse error:", e) } }
                 loading = false
@@ -354,15 +327,13 @@ PlasmoidItem {
             // Parse grep output: "/proc/PID/io:rchar: VALUE"
             // Split by Claude vs Gemini PIDs
             var lines = stdout.split("\n")
-            var claudeMaxBps = 0, gcliMaxBps = 0, ocMaxBps = 0
-            var claudeHasPrev = false, gcliHasPrev = false, ocHasPrev = false
+            var claudeMaxBps = 0, ocMaxBps = 0
+            var claudeHasPrev = false, ocHasPrev = false
             var pidBps = {}  // per-pid bps for activity tracking
 
             // Build PID lookup sets
             var claudePidSet = {}
             for (var ci = 0; ci < root._sessionPids.length; ci++) claudePidSet[root._sessionPids[ci]] = true
-            var gcliPidSet = {}
-            for (var gi = 0; gi < root._gcliPids.length; gi++) gcliPidSet[root._gcliPids[gi]] = true
             var ocPidSet = {}
             for (var oi = 0; oi < root._ocPids.length; oi++) ocPidSet[root._ocPids[oi]] = true
 
@@ -376,16 +347,14 @@ PlasmoidItem {
                 if (isNaN(rchar)) continue
 
                 var isClaude = claudePidSet[pid] || false
-                var isGcli = gcliPidSet[pid] || false
                 var isOc = ocPidSet[pid] || false
-                var prevMap = isClaude ? root._prevRchar : (isGcli ? root._gcliPrevRchar : root._ocPrevRchar)
+                var prevMap = isClaude ? root._prevRchar : root._ocPrevRchar
                 var prev = prevMap[pid] || 0
 
                 if (prev > 0) {
                     var bps = (rchar - prev)
                     pidBps[pid] = bps
                     if (isClaude) { if (bps > claudeMaxBps) claudeMaxBps = bps; claudeHasPrev = true }
-                    if (isGcli) { if (bps > gcliMaxBps) gcliMaxBps = bps; gcliHasPrev = true }
                     if (isOc) { if (bps > ocMaxBps) ocMaxBps = bps; ocHasPrev = true }
                 }
                 prevMap[pid] = rchar
@@ -413,10 +382,6 @@ PlasmoidItem {
             // Update Claude rate
             if (claudeHasPrev) _updateRate(claudeMaxBps, "_activeSince", "_idleTicks", "_peakBps", "instantRate")
             else if (root._sessionPids.length === 0) { root.instantRate = 0 }
-
-            // Update Gemini CLI rate
-            if (gcliHasPrev) _updateRate(gcliMaxBps, "_gcliActiveSince", "_gcliIdleTicks", "_gcliPeakBps", "gcliInstantRate")
-            else if (root._gcliPids.length === 0) { root.gcliInstantRate = 0 }
 
             // Update OpenCode rate
             if (ocHasPrev) _updateRate(ocMaxBps, "_ocActiveSince", "_ocIdleTicks", "_ocPeakBps", "ocInstantRate")
@@ -472,14 +437,14 @@ PlasmoidItem {
 
     property int _pollSeq: 0
     property bool _pollPending: false
-    property bool _hasAnyPids: (root.enableClaude && root._sessionPids.length > 0) || (root.enableGeminiCli && root._gcliPids.length > 0) || (root.enableOpenCode && root._ocPids.length > 0) || (root.enablePi && root._piPids.length > 0)
+    property bool _hasAnyPids: (root.enableClaude && root._sessionPids.length > 0) || (root.enableOpenCode && root._ocPids.length > 0) || (root.enablePi && root._piPids.length > 0)
     Timer {
         interval: 1000
         running: root._hasAnyPids && (root.expanded || root.onDesktop || root.compactStyle === "tacho")
         repeat: true
         onTriggered: {
             if (root._pollPending) return
-            var allPids = root._sessionPids.concat(root._gcliPids).concat(root._ocPids).concat(root._piPids)
+            var allPids = root._sessionPids.concat(root._ocPids).concat(root._piPids)
             if (allPids.length === 0) return
             root._pollPending = true
             root._pollSeq = 1 - root._pollSeq
@@ -493,7 +458,7 @@ PlasmoidItem {
 
     // ── Timers ──
     Timer {
-        interval: (root.activeSessions > 0 || root.gcliActiveSessions > 0 || root.piActiveSessions > 0) ? 30000 : root.refreshInterval * 1000
+        interval: (root.activeSessions > 0 || root.piActiveSessions > 0) ? 30000 : root.refreshInterval * 1000
         running: true; repeat: true; triggeredOnStart: true
         onTriggered: refreshAll()
     }
@@ -507,18 +472,16 @@ PlasmoidItem {
             if (dailyInputLimitM > 0) limitArgs += " --input-limit " + dailyInputLimitM
             if (dailyOutputLimitM > 0) limitArgs += " --output-limit " + dailyOutputLimitM
             executable.connectSource("python3 " + claudeScript + limitArgs)
+
+            // Real session/weekly limits from Anthropic's usage endpoint
+            var usageScript = Qt.resolvedUrl("../code/anthropic_usage.py").toString().replace("file://", "")
+            executable.connectSource("python3 " + usageScript)
         }
 
         if (enableGeminiApi && geminiApiKey) {
             geminiLoading = true
             var geminiScript = Qt.resolvedUrl("../code/gemini_stats.py").toString().replace("file://", "")
             executable.connectSource("python3 " + geminiScript + " " + geminiApiKey)
-        }
-
-        if (enableGeminiCli) {
-            gcliLoading = true
-            var gcliScript = Qt.resolvedUrl("../code/gemini_local_stats.py").toString().replace("file://", "")
-            executable.connectSource("python3 " + gcliScript)
         }
 
         if (enableAntigravity) {
@@ -601,6 +564,27 @@ PlasmoidItem {
         }
     }
 
+    function updateClaudeUsage(u) {
+        claudeUsageOk = u.ok || false
+        claudeUsageError = u.error || ""
+        if (!claudeUsageOk) return
+        var sev = u.severity || {}
+        var s = u.session || {}
+        claudeSessionPct = s.percent || 0
+        claudeSessionResetMs = s.resets_at_ms || 0
+        claudeSessionSeverity = sev.session || "normal"
+        var w = u.weekly || {}
+        claudeWeekPct = w.percent || 0
+        claudeWeekResetMs = w.resets_at_ms || 0
+        claudeWeekSeverity = sev.weekly || "normal"
+        var wo = u.weekly_opus
+        claudeWeekOpusPct = wo ? (wo.percent || 0) : -1
+        claudeWeekOpusResetMs = wo ? (wo.resets_at_ms || 0) : 0
+        var ws = u.weekly_sonnet
+        claudeWeekSonnetPct = ws ? (ws.percent || 0) : -1
+        claudeWeekSonnetResetMs = ws ? (ws.resets_at_ms || 0) : 0
+    }
+
     function updateGemini(g) {
         geminiOk = g.ok || false
         geminiPlan = g.plan || "unknown"
@@ -612,57 +596,6 @@ PlasmoidItem {
         geminiTokLimit = rl["x-ratelimit-limit-tokens"] || 0
         geminiTokRemaining = rl["x-ratelimit-remaining-tokens"] || 0
         geminiModels = g.models || []
-    }
-
-    function updateGeminiCli(g) {
-        gcliAccount = g.account || ""
-        gcliTier = g.tier || "Free"
-        var quota = g.quota || {}
-        gcliReqToday = quota.requests_today || 0
-        gcliReqLimit = quota.requests_limit || 1000
-        gcliActiveSessions = (g.sessions || {}).active || 0
-        gcliTotalSessions = (g.sessions || {}).total || 0
-        gcliPromptsToday = (g.prompts || {}).today || 0
-        gcliPromptsWeek = (g.prompts || {}).week || 0
-        gcliPromptsMonth = (g.prompts || {}).month || 0
-        var t = g.tokens || {}
-        var td = t.today || {}; var tw = t.week || {}; var tm = t.month || {}
-        gcliTokInToday = (td.input || 0) + (td.cached || 0) + (td.thoughts || 0) + (td.tool || 0)
-        gcliTokOutToday = td.output || 0
-        gcliTokInWeek = (tw.input || 0) + (tw.cached || 0) + (tw.thoughts || 0) + (tw.tool || 0)
-        gcliTokOutWeek = tw.output || 0
-        gcliTokInMonth = (tm.input || 0) + (tm.cached || 0) + (tm.thoughts || 0) + (tm.tool || 0)
-        gcliTokOutMonth = tm.output || 0
-        gcliTokCachedMonth = tm.cached || 0
-        gcliTokThoughtsMonth = tm.thoughts || 0
-        if (g.throughput) {
-            gcliRateOutput5m = g.throughput.rate_output_5m || 0
-            gcliRateOutput30m = g.throughput.rate_output_30m || 0
-            gcliRateAll5m = g.throughput.rate_all_5m || 0
-            gcliRateAll30m = g.throughput.rate_all_30m || 0
-        }
-        gcliDailyTokens = g.daily_tokens || []
-        gcliFineTokens = g.fine_tokens || []
-        gcliRecentSessions = g.recent_sessions || []
-        gcliActiveSessionsList = g.active_sessions || []
-        gcliModelsUsed = g.models_used || {}
-
-        // Extract PIDs for I/O polling (parent + children)
-        var pids = []
-        var sessions = g.active_sessions || []
-        for (var i = 0; i < sessions.length; i++) {
-            var spids = sessions[i].pids || []
-            for (var k = 0; k < spids.length; k++) pids.push(String(spids[k]))
-            if (spids.length === 0 && sessions[i].pid) pids.push(String(sessions[i].pid))
-        }
-        var pidsChanged = pids.length !== _gcliPids.length
-        if (!pidsChanged) {
-            for (var j = 0; j < pids.length; j++) {
-                if (pids[j] !== _gcliPids[j]) { pidsChanged = true; break }
-            }
-        }
-        _gcliPids = pids
-        if (pidsChanged) _gcliPrevRchar = {}
     }
 
     function updateAntigravity(a) {
@@ -841,7 +774,7 @@ PlasmoidItem {
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                 visible: root.compactStyle === "tacho"
 
-                property real pct: Math.max(root.instantRate, root.gcliInstantRate, root.ocInstantRate, root.piInstantRate)
+                property real pct: Math.max(root.instantRate, root.ocInstantRate, root.piInstantRate)
                 readonly property real _startRad: 3 * Math.PI / 4
                 readonly property real _sweepRad: 3 * Math.PI / 2
                 readonly property color _color: pct > 0.8 ? Kirigami.Theme.negativeTextColor
@@ -956,24 +889,12 @@ PlasmoidItem {
                     Kirigami.Theme.inherit: false
                 }
                 QQC2.TabButton {
-                    visible: root.enableGeminiCli
-                    icon.source: Qt.resolvedUrl("icons/gemini.png")
-                    icon.width: Kirigami.Units.iconSizes.smallMedium
-                    icon.height: Kirigami.Units.iconSizes.smallMedium
-                    display: QQC2.AbstractButton.IconOnly
-                    QQC2.ToolTip.text: i18n("Gemini CLI")
-                    QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.delay: 500
-                    Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
-                    Kirigami.Theme.inherit: false
-                }
-                QQC2.TabButton {
                     visible: root.enableAntigravity
                     icon.source: Qt.resolvedUrl("icons/antigravity.png")
                     icon.width: Kirigami.Units.iconSizes.smallMedium
                     icon.height: Kirigami.Units.iconSizes.smallMedium
                     display: QQC2.AbstractButton.IconOnly
-                    QQC2.ToolTip.text: i18n("Antigravity / Windsurf")
+                    QQC2.ToolTip.text: i18n("agy (Google Antigravity)")
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: 500
                     Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
@@ -1021,7 +942,6 @@ PlasmoidItem {
             property var _tabMap: {
                 var m = ["summary"]
                 if (root.enableClaude) m.push("claude")
-                if (root.enableGeminiCli) m.push("gcli")
                 if (root.enableAntigravity) m.push("ag")
                 if (root.enablePi) m.push("pi")
                 if (root.enableOpenCode) m.push("oc")
@@ -1043,11 +963,6 @@ PlasmoidItem {
                     visible: root.enableClaude
                     active: fullRepCol._activeTab === "claude"
                     sourceComponent: Component { ClaudeTab { appRoot: root } }
-                }
-                Loader {
-                    visible: root.enableGeminiCli
-                    active: fullRepCol._activeTab === "gcli"
-                    sourceComponent: Component { GeminiCliTab { appRoot: root } }
                 }
                 Loader {
                     visible: root.enableAntigravity

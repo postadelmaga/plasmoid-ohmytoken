@@ -81,6 +81,42 @@ Flickable {
             }
         }
 
+        // Usage % + renew time — real, from Anthropic (same data as Claude Code /usage)
+        ColumnLayout {
+            visible: appRoot.claudeUsageOk
+            Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            SectionHeader { text: i18n("Usage") }
+            GridLayout {
+                Layout.alignment: Qt.AlignHCenter
+                columns: 4
+                columnSpacing: Kirigami.Units.largeSpacing
+                rowSpacing: Kirigami.Units.smallSpacing
+                LimitRing { tickRef: appRoot.tick; pct: appRoot.claudeSessionPct; resetMs: appRoot.claudeSessionResetMs; severity: appRoot.claudeSessionSeverity; title: i18n("Session") }
+                LimitRing { tickRef: appRoot.tick; pct: appRoot.claudeWeekPct; resetMs: appRoot.claudeWeekResetMs; severity: appRoot.claudeWeekSeverity; title: i18n("Weekly") }
+                LimitRing { tickRef: appRoot.tick; pct: appRoot.claudeWeekSonnetPct; resetMs: appRoot.claudeWeekSonnetResetMs; title: i18n("Sonnet wk") }
+                LimitRing { tickRef: appRoot.tick; pct: appRoot.claudeWeekOpusPct; resetMs: appRoot.claudeWeekOpusResetMs; title: i18n("Opus wk") }
+            }
+        }
+
+        // Fallback: session usage from local data when the Anthropic endpoint is unavailable
+        ColumnLayout {
+            visible: !appRoot.claudeUsageOk && appRoot.sessionInputLimit > 0
+            Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            SectionHeader { text: i18n("Usage (local)") }
+            GridLayout {
+                Layout.alignment: Qt.AlignHCenter
+                columns: 4
+                columnSpacing: Kirigami.Units.largeSpacing
+                rowSpacing: Kirigami.Units.smallSpacing
+                LimitRing {
+                    tickRef: appRoot.tick
+                    pct: appRoot.sessionInputLimit > 0 ? Math.round(appRoot.sessionInputUsed / appRoot.sessionInputLimit * 100) : 0
+                    resetMs: appRoot.sessionEndTs
+                    title: appRoot.sessionTotal > 0 ? i18n("Session %1/%2", appRoot.sessionNumber, appRoot.sessionTotal) : i18n("Session")
+                }
+            }
+        }
+
         // ── Dashboard: Session Ring | Tachometer | Daily Ring ──
         ColumnLayout {
             visible: appRoot.hasLimits && appRoot.sessionInputLimit > 0
@@ -283,5 +319,52 @@ Flickable {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; Layout.margins: Kirigami.Units.smallSpacing
         }
         Item { Layout.fillHeight: true }
+    }
+
+    // ── LimitRing: usage % in the ring + the renew time below (like Claude Usage) ──
+    component LimitRing: Column {
+        property int pct: 0         // percent USED (from the API)
+        property double resetMs: 0
+        property string title: ""
+        property string severity: "normal"
+        property int tickRef: 0     // bind to appRoot.tick at use site for a live "renews in" hint
+
+        visible: pct >= 0           // -1 means the limit doesn't exist on this plan
+        spacing: 2
+
+        property color _col: severity === "critical" || pct >= 90 ? Kirigami.Theme.negativeTextColor
+                           : severity === "warning" || pct >= 70 ? Kirigami.Theme.neutralTextColor
+                           : Kirigami.Theme.positiveTextColor
+
+        QuotaRing {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Kirigami.Units.gridUnit * 4.5; height: Kirigami.Units.gridUnit * 4.5
+            used: parent.pct; limit: 100
+            label: parent.pct + "%"
+            ringColor: parent._col
+            compact: true
+        }
+        PlasmaComponents.Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: parent.title
+            font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9
+            font.weight: Font.DemiBold
+            opacity: 0.6
+        }
+        PlasmaComponents.Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: {
+                var _t = parent.tickRef
+                if (parent.resetMs <= 0) return ""
+                var d = new Date(parent.resetMs)
+                var diff = parent.resetMs - Date.now()
+                if (diff <= 0) return i18n("renewing…")
+                var when = diff < 86400000 ? Qt.formatTime(d, "hh:mm")
+                                           : Qt.formatDateTime(d, "MMM d hh:mm")
+                return i18n("renews %1", when)
+            }
+            font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.78
+            opacity: 0.4
+        }
     }
 }

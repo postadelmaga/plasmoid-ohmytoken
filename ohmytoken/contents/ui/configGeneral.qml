@@ -14,7 +14,6 @@ Item {
     property alias cfg_geminiApiKey: geminiKeyField.text
     property string cfg_compactStyle: "ring"
     property alias cfg_enableClaude: enableClaudeCheck.checked
-    property alias cfg_enableGeminiCli: enableGeminiCliCheck.checked
     property alias cfg_enableAntigravity: enableAntigravityCheck.checked
     property alias cfg_enableGeminiApi: enableGeminiApiCheck.checked
     property alias cfg_enableOpenCode: enableOpenCodeCheck.checked
@@ -39,15 +38,9 @@ Item {
         }
 
         QQC2.CheckBox {
-            id: enableGeminiCliCheck
-            Kirigami.FormData.label: i18n("Gemini CLI:")
-            text: i18n("Monitor ~/.gemini/ usage")
-        }
-
-        QQC2.CheckBox {
             id: enableAntigravityCheck
-            Kirigami.FormData.label: i18n("Antigravity:")
-            text: i18n("Monitor via language server API")
+            Kirigami.FormData.label: i18n("agy:")
+            text: i18n("Google Antigravity — usage via language server")
         }
 
         QQC2.CheckBox {

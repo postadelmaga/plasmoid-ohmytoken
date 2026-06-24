@@ -34,7 +34,7 @@ Flickable {
                     var parts = []
                     if (appRoot.agPlan) parts.push(appRoot.agPlan)
                     if (appRoot.agEmail) parts.push(appRoot.agEmail)
-                    return parts.length > 0 ? parts.join(" \u00b7 ") : "Antigravity"
+                    return parts.length > 0 ? parts.join(" \u00b7 ") : "agy"
                 }
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
                 opacity: 0.5
@@ -53,7 +53,7 @@ Flickable {
         // Not running
         PlasmaComponents.Label {
             visible: !appRoot.agOk
-            text: i18n("Antigravity IDE not running.")
+            text: i18n("Google Antigravity (agy) not running.")
             wrapMode: Text.Wrap; opacity: 0.6; Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing; horizontalAlignment: Text.AlignHCenter
         }
@@ -69,6 +69,56 @@ Flickable {
                 StatCard { label: i18n("Today"); value: Api.formatTokens(appRoot.agTokInToday + appRoot.agTokOutToday); accent: Kirigami.Theme.highlightColor; Layout.fillWidth: true }
                 StatCard { label: i18n("Week"); value: Api.formatTokens(appRoot.agTokInWeek + appRoot.agTokOutWeek); accent: Kirigami.Theme.positiveTextColor; Layout.fillWidth: true }
                 StatCard { label: i18n("Month"); value: Api.formatTokens(appRoot.agTokInMonth + appRoot.agTokOutMonth); accent: Kirigami.Theme.neutralTextColor; Layout.fillWidth: true }
+            }
+        }
+
+        // ── Available credits (prompt / flow) ──
+        ColumnLayout {
+            visible: appRoot.agOk && (appRoot.agPromptCreditsMax > 0 || appRoot.agFlowCreditsMax > 0)
+            Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            SectionHeader { text: i18n("Available Credits") }
+            GridLayout {
+                Layout.alignment: Qt.AlignHCenter
+                columns: 2
+                columnSpacing: Kirigami.Units.largeSpacing * 2
+
+                Column {
+                    visible: appRoot.agPromptCreditsMax > 0
+                    spacing: 2
+                    property real _frac: appRoot.agPromptCreditsMax > 0 ? appRoot.agPromptCredits / appRoot.agPromptCreditsMax : 0
+                    QuotaRing {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Kirigami.Units.gridUnit * 5; height: Kirigami.Units.gridUnit * 5
+                        used: appRoot.agPromptCreditsMax - appRoot.agPromptCredits; limit: appRoot.agPromptCreditsMax
+                        label: Math.round(parent._frac * 100) + "%"
+                        ringColor: parent._frac > 0.3 ? Kirigami.Theme.positiveTextColor : parent._frac > 0.1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.negativeTextColor
+                        compact: true
+                    }
+                    PlasmaComponents.Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: i18n("Prompt %1/%2", Math.round(appRoot.agPromptCredits), Math.round(appRoot.agPromptCreditsMax))
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.85; opacity: 0.6
+                    }
+                }
+
+                Column {
+                    visible: appRoot.agFlowCreditsMax > 0
+                    spacing: 2
+                    property real _frac: appRoot.agFlowCreditsMax > 0 ? appRoot.agFlowCredits / appRoot.agFlowCreditsMax : 0
+                    QuotaRing {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Kirigami.Units.gridUnit * 5; height: Kirigami.Units.gridUnit * 5
+                        used: appRoot.agFlowCreditsMax - appRoot.agFlowCredits; limit: appRoot.agFlowCreditsMax
+                        label: Math.round(parent._frac * 100) + "%"
+                        ringColor: parent._frac > 0.3 ? Kirigami.Theme.positiveTextColor : parent._frac > 0.1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.negativeTextColor
+                        compact: true
+                    }
+                    PlasmaComponents.Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: i18n("Flow %1/%2", Math.round(appRoot.agFlowCredits), Math.round(appRoot.agFlowCreditsMax))
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.85; opacity: 0.6
+                    }
+                }
             }
         }
 
@@ -182,7 +232,7 @@ Flickable {
         ColumnLayout {
             visible: appRoot.agOk && appRoot.agModels.length > 0
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
-            SectionHeader { text: i18n("Model Quotas") }
+            SectionHeader { text: i18n("Available Limits") }
             GridLayout {
                 Layout.alignment: Qt.AlignHCenter
                 columns: 3

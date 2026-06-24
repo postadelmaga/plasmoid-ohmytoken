@@ -1,0 +1,50 @@
+QA RESULTS - OpenCode Tab - 2026-03-30
+
+SCENARIO 1: Python script produces valid JSON with real data
+  EXIT: 0 (success)
+  sessions.total: 28
+  tokens.today.input: 22972684
+  tokens.today.output: 167731
+  tokens.today.cache_read: 13982817
+  tokens.today.cache_write: 1610104
+  daily_tokens count: 8
+  fine_tokens count: 144
+  recent_sessions count: 8
+  models_used count: 14
+  active_sessions: detected (pid 299690)
+  session titles: present, models: present
+  model providers: present (opencode, github-copilot, openrouter)
+  RESULT: PASS
+
+SCENARIO 2: Missing DB graceful handling
+  RESULT: PASS - valid JSON with zeros
+
+SCENARIO 3: Performance
+  real: 0m0.390s (< 2.0s threshold)
+  RESULT: PASS
+
+SCENARIO 4: plasmoidviewer loads without QML errors
+  Output: "QML debugging is enabled. Only use this in a safe environment."
+  No actual errors or warnings
+  RESULT: PASS
+
+SCENARIO 5: Config XML is valid
+  xmllint: XML VALID
+  enableOpenCode entry present in main.xml
+  RESULT: PASS
+
+SCENARIO 6: All 5 files exist
+  opencode_stats.py: EXISTS (10845 bytes)
+  OpenCodeTab.qml: EXISTS (10222 bytes)
+  enableOpenCode in main.xml: 1 match
+  enableOpenCode in configGeneral.qml: 2 matches
+  opencode_stats in main.qml: 2 matches
+  RESULT: PASS
+
+SCENARIO 7: Existing tabs not broken (regression)
+  GeminiCLI: OK (tier: Free)
+  Claude: OK (sessions: 1)
+  RESULT: PASS
+
+SUMMARY: 7/7 PASS
+VERDICT: APPROVE

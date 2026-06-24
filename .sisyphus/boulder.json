@@ -1,0 +1,43 @@
+{
+  "active_plan": "/home/fra/Dev/Plasma/plasmoid-ClaudeStat/.sisyphus/plans/opencode-tab.md",
+  "started_at": "2026-03-30T18:09:38.969Z",
+  "session_ids": [
+    "ses_2c01e8ba6ffei9I3FshNNr83Wv",
+    "ses_2c00f0b62ffe40sMIACe036ZLi",
+    "ses_2c008346affepxNU38TbocS5NK",
+    "ses_2c001d663ffelgXX8OpLJLjIKP",
+    "ses_2bffeaa29ffe4Y5BpxqpO2EoJL",
+    "ses_2bffe4357ffeC8aLWF09gs6yvf"
+  ],
+  "plan_name": "opencode-tab",
+  "agent": "atlas",
+  "task_sessions": {
+    "todo:1": {
+      "task_key": "todo:1",
+      "task_label": "1",
+      "task_title": "Create `opencode_stats.py` — Python backend reading SQLite DB",
+      "session_id": "ses_2c00f0b62ffe40sMIACe036ZLi",
+      "agent": "Sisyphus-Junior",
+      "category": "deep",
+      "updated_at": "2026-03-30T18:14:49.077Z"
+    },
+    "todo:3": {
+      "task_key": "todo:3",
+      "task_label": "3",
+      "task_title": "Wire OpenCode into `main.qml` — state, routing, polling, tab",
+      "session_id": "ses_2c008346affepxNU38TbocS5NK",
+      "agent": "Sisyphus-Junior",
+      "category": "deep",
+      "updated_at": "2026-03-30T18:23:01.408Z"
+    },
+    "todo:4": {
+      "task_key": "todo:4",
+      "task_label": "4",
+      "task_title": "Create `OpenCodeTab.qml` — full tab UI",
+      "session_id": "ses_2c001d663ffelgXX8OpLJLjIKP",
+      "agent": "Sisyphus-Junior",
+      "category": "deep",
+      "updated_at": "2026-03-30T18:27:06.128Z"
+    }
+  }
+}

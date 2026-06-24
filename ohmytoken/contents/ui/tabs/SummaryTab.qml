@@ -23,7 +23,6 @@ Flickable {
     readonly property double totalTokToday: {
         var t = 0
         if (appRoot.enableClaude) t += appRoot.tokInToday + appRoot.tokOutToday
-        if (appRoot.enableGeminiCli) t += appRoot.gcliTokInToday + appRoot.gcliTokOutToday
         if (appRoot.enableAntigravity) t += appRoot.agTokInToday + appRoot.agTokOutToday
         if (appRoot.enableOpenCode) t += appRoot.ocTokInToday + appRoot.ocTokOutToday
         if (appRoot.enablePi) t += appRoot.piTokInToday + appRoot.piTokOutToday
@@ -32,7 +31,6 @@ Flickable {
     readonly property double totalTokWeek: {
         var t = 0
         if (appRoot.enableClaude) t += appRoot.tokInWeek + appRoot.tokOutWeek
-        if (appRoot.enableGeminiCli) t += appRoot.gcliTokInWeek + appRoot.gcliTokOutWeek
         if (appRoot.enableAntigravity) t += appRoot.agTokInWeek + appRoot.agTokOutWeek
         if (appRoot.enableOpenCode) t += appRoot.ocTokInWeek + appRoot.ocTokOutWeek
         if (appRoot.enablePi) t += appRoot.piTokInWeek + appRoot.piTokOutWeek
@@ -41,7 +39,6 @@ Flickable {
     readonly property double totalTokMonth: {
         var t = 0
         if (appRoot.enableClaude) t += appRoot.tokInMonth + appRoot.tokOutMonth
-        if (appRoot.enableGeminiCli) t += appRoot.gcliTokInMonth + appRoot.gcliTokOutMonth
         if (appRoot.enableAntigravity) t += appRoot.agTokInMonth + appRoot.agTokOutMonth
         if (appRoot.enableOpenCode) t += appRoot.ocTokInMonth + appRoot.ocTokOutMonth
         if (appRoot.enablePi) t += appRoot.piTokInMonth + appRoot.piTokOutMonth
@@ -50,14 +47,13 @@ Flickable {
     readonly property int totalActiveSessions: {
         var n = 0
         if (appRoot.enableClaude) n += appRoot.activeSessions
-        if (appRoot.enableGeminiCli) n += appRoot.gcliActiveSessions
         if (appRoot.enableOpenCode) n += appRoot.ocActiveSessions
         if (appRoot.enablePi) n += appRoot.piActiveSessions
         return n
     }
-    readonly property real combinedRate: Math.max(appRoot.instantAllRate, appRoot.gcliInstantAllRate, appRoot.ocInstantAllRate, appRoot.agInstantAllRate, appRoot.piInstantAllRate)
-    readonly property real combinedOutputRate: Math.max(appRoot.instantOutputRate, appRoot.gcliInstantOutputRate, appRoot.ocInstantOutputRate, appRoot.agInstantOutputRate, appRoot.piInstantOutputRate)
-    readonly property real combinedAvg: Math.max(appRoot.rateAll30m, appRoot.gcliRateAll30m, appRoot.ocRateAll30m, appRoot.agRateAll30m, appRoot.piRateAll30m)
+    readonly property real combinedRate: Math.max(appRoot.instantAllRate, appRoot.ocInstantAllRate, appRoot.agInstantAllRate, appRoot.piInstantAllRate)
+    readonly property real combinedOutputRate: Math.max(appRoot.instantOutputRate, appRoot.ocInstantOutputRate, appRoot.agInstantOutputRate, appRoot.piInstantOutputRate)
+    readonly property real combinedAvg: Math.max(appRoot.rateAll30m, appRoot.ocRateAll30m, appRoot.agRateAll30m, appRoot.piRateAll30m)
 
     // Merge multiple [{<keyField>, input, output}, ...] arrays by key, summing input/output.
     // Preserves the temporal order from the longest input source (each provider produces
@@ -126,6 +122,23 @@ Flickable {
             QQC2.ToolButton { icon.name: "view-refresh"; onClicked: appRoot.refreshAll() }
         }
 
+        // Claude session/weekly limits (real, from Anthropic — visible regardless of provider)
+        ColumnLayout {
+            visible: appRoot.enableClaude && appRoot.claudeUsageOk
+            Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            SectionHeader { text: i18n("Claude Usage") }
+            GridLayout {
+                Layout.alignment: Qt.AlignHCenter
+                columns: 4
+                columnSpacing: Kirigami.Units.largeSpacing
+                rowSpacing: Kirigami.Units.smallSpacing
+                MiniLimit { tickRef: appRoot.tick; pct: appRoot.claudeSessionPct; resetMs: appRoot.claudeSessionResetMs; severity: appRoot.claudeSessionSeverity; title: i18n("Session") }
+                MiniLimit { tickRef: appRoot.tick; pct: appRoot.claudeWeekPct; resetMs: appRoot.claudeWeekResetMs; severity: appRoot.claudeWeekSeverity; title: i18n("Weekly") }
+                MiniLimit { tickRef: appRoot.tick; pct: appRoot.claudeWeekSonnetPct; resetMs: appRoot.claudeWeekSonnetResetMs; title: i18n("Sonnet wk") }
+                MiniLimit { tickRef: appRoot.tick; pct: appRoot.claudeWeekOpusPct; resetMs: appRoot.claudeWeekOpusResetMs; title: i18n("Opus wk") }
+            }
+        }
+
         // Aggregate Token Stats
         ColumnLayout {
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
@@ -177,24 +190,11 @@ Flickable {
                 totalToday: summaryTab.totalTokToday
             }
 
-            // Gemini CLI
-            ProviderRow {
-                visible: appRoot.enableGeminiCli
-                Layout.fillWidth: true
-                providerName: "Gemini CLI"
-                iconSource: Qt.resolvedUrl("../icons/gemini.png")
-                tokToday: appRoot.gcliTokInToday + appRoot.gcliTokOutToday
-                tokWeek: appRoot.gcliTokInWeek + appRoot.gcliTokOutWeek
-                activeSessions: appRoot.gcliActiveSessions
-                accentColor: Kirigami.Theme.positiveTextColor
-                totalToday: summaryTab.totalTokToday
-            }
-
-            // Antigravity
+            // agy (Google Antigravity)
             ProviderRow {
                 visible: appRoot.enableAntigravity
                 Layout.fillWidth: true
-                providerName: "Antigravity"
+                providerName: "agy"
                 iconSource: Qt.resolvedUrl("../icons/antigravity.png")
                 tokToday: appRoot.agTokInToday + appRoot.agTokOutToday
                 tokWeek: appRoot.agTokInWeek + appRoot.agTokOutWeek
@@ -240,7 +240,6 @@ Flickable {
             property var _mergedFine: {
                 var sources = []
                 if (appRoot.enableClaude) sources.push(appRoot.fineTokens)
-                if (appRoot.enableGeminiCli) sources.push(appRoot.gcliFineTokens)
                 if (appRoot.enableAntigravity) sources.push(appRoot.agFineTokens)
                 if (appRoot.enableOpenCode) sources.push(appRoot.ocFineTokens)
                 if (appRoot.enablePi) sources.push(appRoot.piFineTokens)
@@ -264,7 +263,6 @@ Flickable {
             property var _mergedDaily: {
                 var sources = []
                 if (appRoot.enableClaude) sources.push(appRoot.dailyTokens)
-                if (appRoot.enableGeminiCli) sources.push(appRoot.gcliDailyTokens)
                 if (appRoot.enableAntigravity) sources.push(appRoot.agDailyTokens)
                 if (appRoot.enableOpenCode) sources.push(appRoot.ocDailyTokens)
                 if (appRoot.enablePi) sources.push(appRoot.piDailyTokens)
@@ -285,6 +283,51 @@ Flickable {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; Layout.margins: Kirigami.Units.smallSpacing
         }
         Item { Layout.fillHeight: true }
+    }
+
+    // ── MiniLimit: compact usage-limit ring with title + reset countdown ──
+    component MiniLimit: Column {
+        property int pct: 0         // percent USED (from the API)
+        property double resetMs: 0
+        property string title: ""
+        property string severity: "normal"
+        property int tickRef: 0
+
+        visible: pct >= 0
+        spacing: 2
+
+        property color _col: severity === "critical" || pct >= 90 ? Kirigami.Theme.negativeTextColor
+                           : severity === "warning" || pct >= 70 ? Kirigami.Theme.neutralTextColor
+                           : Kirigami.Theme.positiveTextColor
+
+        QuotaRing {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Kirigami.Units.gridUnit * 3.6; height: Kirigami.Units.gridUnit * 3.6
+            used: parent.pct; limit: 100
+            label: parent.pct + "%"
+            ringColor: parent._col
+            compact: true
+        }
+        PlasmaComponents.Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: parent.title
+            font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.85
+            font.weight: Font.DemiBold
+            opacity: 0.6
+        }
+        PlasmaComponents.Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: {
+                var _t = parent.tickRef
+                if (parent.resetMs <= 0) return ""
+                var d = new Date(parent.resetMs)
+                var diff = parent.resetMs - Date.now()
+                if (diff <= 0) return i18n("renewing…")
+                return diff < 86400000 ? Qt.formatTime(d, "hh:mm") : Qt.formatDateTime(d, "MMM d hh:mm")
+            }
+            font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.75
+            opacity: 0.4
+        }
     }
 
     // ── ProviderRow: inline component for per-provider summary ──
