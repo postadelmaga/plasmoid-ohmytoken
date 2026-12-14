@@ -14,9 +14,16 @@ today_ts = local_midnight.timestamp() * 1000
 week_ts = (local_midnight - timedelta(days=7)).timestamp() * 1000
 month_ts = (local_midnight - timedelta(days=30)).timestamp() * 1000
 
-HOURLY_WINDOW = 12
-hourly_cutoff_ts = (now_utc - timedelta(hours=HOURLY_WINDOW)).timestamp() * 1000
+# Fine chart lookback in hours (max of all configured chart windows), via --fine-hours
+def _arg_fine_hours(default=12):
+    try:
+        return max(1, min(24 * 31, int(sys.argv[sys.argv.index("--fine-hours") + 1])))
+    except (ValueError, IndexError):
+        return default
+HOURLY_WINDOW = _arg_fine_hours()
 FINE_BUCKET_MIN = 5
+FINE_BUCKET_MS = FINE_BUCKET_MIN * 60 * 1000
+hourly_cutoff_ts = (now_utc - timedelta(hours=HOURLY_WINDOW)).timestamp() * 1000
 RATE_WINDOW_SHORT = 5 * 60 * 1000
 RATE_WINDOW_LONG = 30 * 60 * 1000
 rate_cutoff_ts = now_ms - RATE_WINDOW_LONG
@@ -219,12 +226,9 @@ for cascade_id, traj in trajectories.items():
                 daily_token_map[day]["output"] += out
 
                 if ts_ms >= hourly_cutoff_ts:
-                    minute = (dt.minute // FINE_BUCKET_MIN) * FINE_BUCKET_MIN
-                    fine_key = f"{day} {dt.hour:02d}:{minute:02d}"
-                    if fine_key not in fine_token_map:
-                        fine_token_map[fine_key] = {"input": 0, "output": 0}
-                    fine_token_map[fine_key]["input"] += inp
-                    fine_token_map[fine_key]["output"] += out
+                    fb = fine_token_map.setdefault(int(ts_ms // FINE_BUCKET_MS), [0, 0])
+                    fb[0] += inp
+                    fb[1] += out
             except:
                 pass
 
@@ -248,17 +252,8 @@ for i in range(7, -1, -1):
     entry = daily_token_map.get(d, {"input": 0, "output": 0})
     daily_tokens.append({"day": d, "input": entry["input"], "output": entry["output"]})
 
-fine_tokens = []
-base_dt = now_local.replace(second=0, microsecond=0)
-base_minute = (base_dt.minute // FINE_BUCKET_MIN) * FINE_BUCKET_MIN
-base_dt = base_dt.replace(minute=base_minute)
-total_buckets = (HOURLY_WINDOW * 60) // FINE_BUCKET_MIN
-for i in range(total_buckets - 1, -1, -1):
-    dt_b = base_dt - timedelta(minutes=i * FINE_BUCKET_MIN)
-    fine_key = f"{dt_b.strftime('%Y-%m-%d')} {dt_b.hour:02d}:{dt_b.minute:02d}"
-    label = f"{dt_b.hour:02d}:{dt_b.minute:02d}"
-    entry = fine_token_map.get(fine_key, {"input": 0, "output": 0})
-    fine_tokens.append({"t": label, "input": entry["input"], "output": entry["output"]})
+# --- Fine chart: sparse 5-min buckets [epoch_minute, input, output] ---
+fine_points = [[slot * FINE_BUCKET_MIN, v[0], v[1]] for slot, v in sorted(fine_token_map.items())]
 
 # --- Throughput rates ---
 def calc_rate(window_ms, extract_fn):
@@ -302,7 +297,8 @@ print(json.dumps({
         "rate_all_30m": round(rate_all_30m),
     },
     "daily_tokens": daily_tokens,
-    "fine_tokens": fine_tokens,
+    "fine_bucket_min": FINE_BUCKET_MIN,
+    "fine_points": fine_points,
     "recent_sessions": recent_sessions[:8],
     "models_used": models_used,
     "pid": ls_pid,

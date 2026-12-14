@@ -26,6 +26,13 @@ PlasmoidItem {
     property bool enableClaude: plasmoid.configuration.enableClaude !== false
     property bool enableAntigravity: plasmoid.configuration.enableAntigravity !== false
     property bool enableGeminiApi: plasmoid.configuration.enableGeminiApi === true
+    property string chartWindows: plasmoid.configuration.chartWindows || "12h"
+    property string chartLayout: plasmoid.configuration.chartLayout || "stacked"
+    property string sectionLayout: plasmoid.configuration.sectionLayout || ""
+    readonly property var chartWindowList: Api.parseChartWindows(chartWindows)
+    // Backend lookback = longest configured chart window
+    readonly property int fineHours: Api.maxChartHours(chartWindowList)
+    onFineHoursChanged: refreshAll()
 
     property bool onDesktop: Plasmoid.formFactor === 0
     preferredRepresentation: onDesktop ? fullRepresentation : compactRepresentation
@@ -54,7 +61,7 @@ PlasmoidItem {
     property double estCostWeek: 0
     property double estCostTotal: 0
     property var dailyTokens: []
-    property var fineTokens: []
+    property var finePoints: []
     // Throughput rates (tok/h, from local_stats.py)
     property real rateOutput5m: 0     // output only (Claude's generated text)
     property real rateOutput30m: 0
@@ -115,7 +122,7 @@ PlasmoidItem {
     property double agTokInMonth: 0
     property double agTokOutMonth: 0
     property var agDailyTokens: []
-    property var agFineTokens: []
+    property var agFinePoints: []
     property var agRecentSessions: []
     property var agModelsUsed: ({})
     property var agModels: []
@@ -145,7 +152,7 @@ PlasmoidItem {
     property double ocTokInMonth: 0
     property double ocTokOutMonth: 0
     property var ocDailyTokens: []
-    property var ocFineTokens: []
+    property var ocFinePoints: []
     property var ocRecentSessions: []
     property var ocModelsUsed: ({})
     property real ocRateOutput5m: 0
@@ -183,7 +190,7 @@ PlasmoidItem {
     property double piCostWeek: 0
     property double piCostMonth: 0
     property var piDailyTokens: []
-    property var piFineTokens: []
+    property var piFinePoints: []
     property var piRecentSessions: []
     property var piModelsUsed: ({})
     property real piRateOutput5m: 0
@@ -471,7 +478,7 @@ PlasmoidItem {
             var limitArgs = ""
             if (dailyInputLimitM > 0) limitArgs += " --input-limit " + dailyInputLimitM
             if (dailyOutputLimitM > 0) limitArgs += " --output-limit " + dailyOutputLimitM
-            executable.connectSource("python3 " + claudeScript + limitArgs)
+            executable.connectSource("python3 " + claudeScript + limitArgs + " --fine-hours " + fineHours)
 
             // Real session/weekly limits from Anthropic's usage endpoint
             var usageScript = Qt.resolvedUrl("../code/anthropic_usage.py").toString().replace("file://", "")
@@ -487,19 +494,19 @@ PlasmoidItem {
         if (enableAntigravity) {
             agLoading = true
             var agScript = Qt.resolvedUrl("../code/antigravity_stats.py").toString().replace("file://", "")
-            executable.connectSource("python3 " + agScript)
+            executable.connectSource("python3 " + agScript + " --fine-hours " + fineHours)
         }
 
         if (enableOpenCode) {
             ocLoading = true
             var ocScript = Qt.resolvedUrl("../code/opencode_stats.py").toString().replace("file://", "")
-            executable.connectSource("python3 " + ocScript)
+            executable.connectSource("python3 " + ocScript + " --fine-hours " + fineHours)
         }
 
         if (enablePi) {
             piLoading = true
             var piScript = Qt.resolvedUrl("../code/pi_stats.py").toString().replace("file://", "")
-            executable.connectSource("python3 " + piScript)
+            executable.connectSource("python3 " + piScript + " --fine-hours " + fineHours)
         }
     }
 
@@ -526,7 +533,7 @@ PlasmoidItem {
         estCostWeek = s.est_cost.week || 0
         estCostTotal = s.est_cost.total || 0
         dailyTokens = s.daily_tokens || []
-        fineTokens = s.fine_tokens || []
+        finePoints = s.fine_points || []
         if (s.throughput) {
             rateOutput5m = s.throughput.rate_output_5m || 0
             rateOutput30m = s.throughput.rate_output_30m || 0
@@ -622,7 +629,7 @@ PlasmoidItem {
             agRateAll30m = a.throughput.rate_all_30m || 0
         }
         agDailyTokens = a.daily_tokens || []
-        agFineTokens = a.fine_tokens || []
+        agFinePoints = a.fine_points || []
         agRecentSessions = a.recent_sessions || []
         agModelsUsed = a.models_used || {}
         agModels = a.models || []
@@ -650,7 +657,7 @@ PlasmoidItem {
             ocRateAll30m = o.throughput.rate_all_30m || 0
         }
         ocDailyTokens = o.daily_tokens || []
-        ocFineTokens = o.fine_tokens || []
+        ocFinePoints = o.fine_points || []
         ocRecentSessions = o.recent_sessions || []
         ocModelsUsed = o.models_used || {}
         var pids = []
@@ -699,7 +706,7 @@ PlasmoidItem {
             piRateAll30m = p.throughput.rate_all_30m || 0
         }
         piDailyTokens = p.daily_tokens || []
-        piFineTokens = p.fine_tokens || []
+        piFinePoints = p.fine_points || []
         piRecentSessions = p.recent_sessions || []
         piModelsUsed = p.models_used || {}
         // Extract PIDs for I/O polling

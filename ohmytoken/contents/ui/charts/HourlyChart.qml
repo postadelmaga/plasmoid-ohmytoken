@@ -6,44 +6,80 @@ import "../../code/formatters.js" as Api
 
 Canvas {
     id: chart
-    property var rawData: []       // [{t: "HH:MM", input: N, output: N}, ...] (5-min buckets)
-    property int bucketMinutes: 5  // granularity of rawData
+    // Sparse buckets from the backend: [[epoch_minute (UTC), input, output], ...]
+    property var points: []
+    property int bucketMinutes: 5        // granularity of points
+    property int lookbackMinutes: 720    // window shown, ending "now"
+    property double nowMs: Date.now()
+    onPointsChanged: nowMs = Date.now()
 
-    // Aggregate rawData into display points based on available width
-    // Clean intervals that divide 720 min (12h): 5,10,15,20,30,60,120
-    readonly property var _validIntervals: [5, 10, 15, 20, 30, 60, 120]
+    // Aggregation intervals (minutes). All ≤ 1440 divide a day, so buckets align
+    // to local clock boundaries; 2880 aligns to every other local day.
+    readonly property var _validIntervals: [5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 720, 1440, 2880]
+    readonly property var _labelSteps: [15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 10080]
     readonly property int _minPointSpacing: 22  // minimum px between points
+    property int _interval: 5                   // chosen aggregation interval (set with chartData)
+    property bool hasData: false
+
+    // Local-time minute offset (UTC minute - offset = local minute)
+    function _tzOffsetMin() { return new Date(nowMs).getTimezoneOffset() }
+
+    // Is a local epoch-minute aligned to a step boundary (in local time)?
+    function _aligned(localMin, step) {
+        if (step <= 1440) return localMin % step === 0
+        if (localMin % 1440 !== 0) return false
+        var day = Math.floor(localMin / 1440)
+        if (step === 10080) return ((day - 4) % 7 + 7) % 7 === 0  // Mondays (epoch day 0 = Thursday)
+        return day % (step / 1440) === 0
+    }
 
     property var chartData: {
-        if (!rawData || rawData.length === 0) return []
         var pad = { left: 52, right: 14 }
         var usableW = width - pad.left - pad.right
-        if (usableW <= 0) return rawData
+        var lookback = Math.max(lookbackMinutes, bucketMinutes * 2)
+        var maxPoints = usableW > 0 ? Math.max(4, Math.floor(usableW / _minPointSpacing)) : 144
 
-        var maxPoints = Math.max(4, Math.floor(usableW / _minPointSpacing))
-        // Pick the smallest clean interval that gives <= maxPoints
-        var totalMinutes = rawData.length * bucketMinutes
-        var chosenInterval = _validIntervals[_validIntervals.length - 1]
+        // Smallest interval giving <= maxPoints (fallback: largest)
+        var iv = _validIntervals[_validIntervals.length - 1]
         for (var vi = 0; vi < _validIntervals.length; vi++) {
-            var iv = _validIntervals[vi]
-            if (iv < bucketMinutes) continue
-            var nPts = Math.ceil(totalMinutes / iv)
-            if (nPts <= maxPoints) { chosenInterval = iv; break }
+            var cand = _validIntervals[vi]
+            if (cand < bucketMinutes || cand % bucketMinutes !== 0) continue
+            if (Math.ceil(lookback / cand) <= maxPoints) { iv = cand; break }
         }
 
-        var bucketsPerGroup = chosenInterval / bucketMinutes
-        var result = []
-        for (var i = 0; i < rawData.length; i += bucketsPerGroup) {
-            var sumIn = 0, sumOut = 0
-            var label = rawData[i].t
-            var count = Math.min(bucketsPerGroup, rawData.length - i)
-            for (var j = 0; j < count; j++) {
-                sumIn += (rawData[i + j].input || 0)
-                sumOut += (rawData[i + j].output || 0)
-            }
-            result.push({ t: label, input: sumIn, output: sumOut })
+        var off = _tzOffsetMin()
+        var nowLocalMin = Math.floor(nowMs / 60000) - off
+        var endSlot = Math.floor(nowLocalMin / iv)
+        var n = Math.max(2, Math.ceil(lookback / iv))
+        var startSlot = endSlot - n + 1
+
+        var inArr = new Array(n), outArr = new Array(n)
+        for (var k = 0; k < n; k++) { inArr[k] = 0; outArr[k] = 0 }
+        var any = false
+        var pts = points || []
+        for (var i = 0; i < pts.length; i++) {
+            var p = pts[i]
+            var idx = Math.floor((p[0] - off) / iv) - startSlot
+            if (idx < 0 || idx >= n) continue
+            inArr[idx] += p[1] || 0
+            outArr[idx] += p[2] || 0
+            if ((p[1] || 0) + (p[2] || 0) > 0) any = true
         }
+
+        var result = new Array(n)
+        for (var j = 0; j < n; j++) {
+            var localMin = (startSlot + j) * iv
+            result[j] = { localMin: localMin, ms: (localMin + off) * 60000, input: inArr[j], output: outArr[j] }
+        }
+        _interval = iv
+        hasData = any
         return result
+    }
+
+    function _formatLabel(d, step) {
+        if (step >= 1440) return Qt.formatDate(new Date(d.ms), "MMM d")
+        if (d.localMin % 1440 === 0 && lookbackMinutes > 1440) return Qt.formatDate(new Date(d.ms), "ddd")
+        return Qt.formatTime(new Date(d.ms), "HH:mm")
     }
 
     // Debounce all repaints — chartData auto-recomputes via binding on width/rawData change
@@ -101,9 +137,10 @@ Canvas {
             var t = 0.4
             return {
                 c1x: p1.x + (p2.x - p0.x) * t / 3,
-                c1y: p1.y + (p2.y - p0.y) * t / 3,
+                // Clamp so the curve never dips below the baseline (no negative usage)
+                c1y: Math.min(baseline, p1.y + (p2.y - p0.y) * t / 3),
                 c2x: p2.x - (p3.x - p1.x) * t / 3,
-                c2y: p2.y - (p3.y - p1.y) * t / 3
+                c2y: Math.min(baseline, p2.y - (p3.y - p1.y) * t / 3)
             }
         }
 
@@ -198,10 +235,8 @@ Canvas {
             // Dots at 30-min marks
             for (var d = 0; d < pts.length; d++) {
                 if (vals[d] <= 0) continue
-                var dt = chartData[d].t || ""
-                var mm = dt.indexOf(":") >= 0 ? dt.split(":")[1] : ""
-                var is30 = (mm === "00" || mm === "30")
-                if (!is30 && d !== pts.length - 1) continue
+                var isMark = chartData[d].localMin % Math.max(30, chart._interval) === 0
+                if (!isMark && d !== pts.length - 1) continue
                 ctx.beginPath(); ctx.arc(pts[d].x, pts[d].y, 3.5, 0, Math.PI * 2)
                 ctx.fillStyle = Qt.rgba(color.r, color.g, color.b, lineAlpha); ctx.fill()
                 ctx.beginPath(); ctx.arc(pts[d].x, pts[d].y, 1.5, 0, Math.PI * 2)
@@ -228,13 +263,25 @@ Canvas {
         ctx.font = fontSize + "pt sans-serif"
         ctx.textAlign = "center"
 
-        // Pick a label step that avoids overlap (~45px min per label)
+        // Pick a time step for labels that avoids overlap (~50px min per label)
+        // and lands on bucket boundaries.
         var labelSpacingPx = 50
-        var labelStep = Math.max(1, Math.round(n / Math.max(3, Math.floor(w / labelSpacingPx))))
+        var maxLabels = Math.max(2, Math.floor(w / labelSpacingPx))
+        var spanMin = n * chart._interval
+        var labelStepMin = 0
+        for (var ls = 0; ls < chart._labelSteps.length; ls++) {
+            var st = chart._labelSteps[ls]
+            if (st < chart._interval || st % chart._interval !== 0) continue
+            labelStepMin = st
+            if (spanMin / st <= maxLabels) break
+        }
+        if (labelStepMin === 0) labelStepMin = chart._interval
 
-        // Show evenly-spaced labels (skip last — that's "now")
-        for (var j = 0; j < n - 1; j += labelStep) {
+        var nowLabelX = px(n - 1)
+        for (var j = 0; j < n - 1; j++) {
+            if (!chart._aligned(chartData[j].localMin, labelStepMin)) continue
             var lx = px(j)
+            if (nowLabelX - lx < labelSpacingPx * 0.7) continue  // keep clear of "now"
             // Vertical gridline
             ctx.beginPath()
             ctx.moveTo(lx, pad.top)
@@ -246,7 +293,7 @@ Canvas {
             ctx.setLineDash([])
             // Label
             ctx.fillStyle = Qt.rgba(textColor.r, textColor.g, textColor.b, 0.45)
-            ctx.fillText(chartData[j].t, lx, height - 4)
+            ctx.fillText(chart._formatLabel(chartData[j], labelStepMin), lx, height - 4)
         }
         // Always show "now" label
         var nowX = px(n - 1)
@@ -300,6 +347,14 @@ Canvas {
             ctx.textAlign = "center"
             ctx.fillText(peakText, pillX + pillW / 2, pillY + pillH - 3)
         }
+    }
+
+    PlasmaComponents.Label {
+        anchors.centerIn: parent
+        visible: !chart.hasData
+        text: i18n("No activity")
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+        opacity: 0.35
     }
 
     // Legend

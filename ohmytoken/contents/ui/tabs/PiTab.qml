@@ -5,25 +5,32 @@ import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
 
 import "../../code/formatters.js" as Api
+import "../../code/layout.js" as Lay
 import "../charts"
 import "../components"
 
 Flickable {
     id: piTab
     required property var appRoot
+    // Section order/visibility from the layout editor
+    readonly property var _lay: Lay.resolve(appRoot.sectionLayout, "pi")
     contentWidth: width
     contentHeight: piCol.implicitHeight + Kirigami.Units.largeSpacing
     clip: true
     flickableDirection: Flickable.VerticalFlick
     QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: scrollBar; policy: QQC2.ScrollBar.AsNeeded }
 
-    ColumnLayout {
+    GridLayout {
         id: piCol
         width: parent.width - Kirigami.Units.smallSpacing - (scrollBar.visible ? scrollBar.width : 0)
-        spacing: Kirigami.Units.mediumSpacing
+        columns: 1
+        columnSpacing: 0
+        rowSpacing: Kirigami.Units.mediumSpacing
 
         // Section 1: Header
         RowLayout {
+            Layout.row: Lay.row(_lay, "header", 0)
+            visible: Lay.shown(_lay, "header")
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
 
@@ -63,6 +70,8 @@ Flickable {
 
         // Section 2: Dashboard — Today Ring | Tachometer | Week Ring
         ColumnLayout {
+            Layout.row: Lay.row(_lay, "dashboard", 0)
+            visible: Lay.shown(_lay, "dashboard")
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
 
@@ -134,7 +143,8 @@ Flickable {
 
         // Section 2b: Stat cards — Costs + Prompts
         ColumnLayout {
-            visible: appRoot.showCosts && appRoot.piCostMonth > 0
+            Layout.row: Lay.row(_lay, "stats", 0)
+            visible: Lay.shown(_lay, "stats") && (appRoot.showCosts && appRoot.piCostMonth > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Costs") }
             GridLayout {
@@ -146,7 +156,8 @@ Flickable {
             }
         }
         ColumnLayout {
-            visible: appRoot.piPromptsMonth > 0
+            Layout.row: Lay.row(_lay, "stats", 1)
+            visible: Lay.shown(_lay, "stats") && (appRoot.piPromptsMonth > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Prompts") }
             GridLayout {
@@ -158,21 +169,22 @@ Flickable {
             }
         }
 
-        // Section 4: 12h Token History Chart
-        Item {
-            visible: appRoot.piFineTokens.length > 0; Layout.fillWidth: true
-            Layout.preferredHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
+        // Token history (configurable lookback windows)
+        TokenHistory {
+            Layout.row: Lay.row(_lay, "history", 0)
+            visible: Lay.shown(_lay, "history")
+            Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            ColumnLayout {
-                anchors.fill: parent; spacing: Kirigami.Units.smallSpacing
-                SectionHeader { text: i18n("12h") }
-                HourlyChart { Layout.fillWidth: true; Layout.fillHeight: true; rawData: appRoot.piFineTokens; bucketMinutes: 5 }
-            }
+            points: appRoot.piFinePoints
+            windows: appRoot.chartWindowList
+            layoutMode: appRoot.chartLayout
+            chartHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
         }
 
         // Section 5: Daily History Chart
         Item {
-            visible: appRoot.piDailyTokens.length > 0; Layout.fillWidth: true
+            Layout.row: Lay.row(_lay, "daily", 0)
+            visible: Lay.shown(_lay, "daily") && (appRoot.piDailyTokens.length > 0); Layout.fillWidth: true
             Layout.preferredHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
             Layout.margins: Kirigami.Units.smallSpacing
             ColumnLayout {
@@ -184,6 +196,7 @@ Flickable {
 
         // Section 6: Models
         ColumnLayout {
+            Layout.row: Lay.row(_lay, "models", 0)
             property var _modelKeys: Object.keys(appRoot.piModelsUsed).sort(function(a, b) {
                 var ta = (appRoot.piModelsUsed[a].input || 0) + (appRoot.piModelsUsed[a].output || 0)
                 var tb = (appRoot.piModelsUsed[b].input || 0) + (appRoot.piModelsUsed[b].output || 0)
@@ -197,7 +210,7 @@ Flickable {
                 }
                 return max || 1
             }
-            visible: _modelKeys.length > 0
+            visible: Lay.shown(_lay, "models") && (_modelKeys.length > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Models") }
             Repeater {
@@ -226,7 +239,8 @@ Flickable {
 
         // Section 7: Recent Sessions
         ColumnLayout {
-            visible: appRoot.piRecentSessions.length > 0
+            Layout.row: Lay.row(_lay, "recent", 0)
+            visible: Lay.shown(_lay, "recent") && (appRoot.piRecentSessions.length > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Recent Sessions") }
             Repeater {
@@ -286,10 +300,12 @@ Flickable {
 
         // Section 8: Footer
         PlasmaComponents.Label {
+            Layout.row: Lay.row(_lay, "footer", 0)
+            visible: Lay.shown(_lay, "footer")
             text: { var d = new Date(); return i18n("Updated %1", d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)) }
             font.pointSize: Kirigami.Theme.smallFont.pointSize * 1.05; opacity: 0.25
             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; Layout.margins: Kirigami.Units.smallSpacing
         }
-        Item { Layout.fillHeight: true }
+        Item { Layout.fillHeight: true; Layout.row: 9999 }
     }
 }
