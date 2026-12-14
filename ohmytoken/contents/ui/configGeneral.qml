@@ -2,8 +2,12 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCM
 
-Item {
+import "../code/formatters.js" as Api
+
+// SimpleKCM makes the page scrollable (a plain Item root clips overflowing content)
+KCM.SimpleKCM {
     id: configGeneral
 
     property alias cfg_refreshInterval: refreshSlider.value
@@ -18,13 +22,39 @@ Item {
     property alias cfg_enableGeminiApi: enableGeminiApiCheck.checked
     property alias cfg_enableOpenCode: enableOpenCodeCheck.checked
     property alias cfg_enablePi: enablePiCheck.checked
+    property string cfg_chartWindows: "12h"
+    property string cfg_chartLayout: "stacked"
+
+    // Editable list of chart windows, kept in sync with cfg_chartWindows ("12h,3d,...")
+    readonly property var _units: [
+        { value: "m", text: i18n("minutes") },
+        { value: "h", text: i18n("hours") },
+        { value: "d", text: i18n("days") },
+        { value: "w", text: i18n("weeks") }
+    ]
+    ListModel { id: windowsModel }
+    property bool _loaded: false
+    function _unitIndex(u) {
+        for (var i = 0; i < _units.length; i++) if (_units[i].value === u) return i
+        return 1
+    }
+    function _syncToCfg() {
+        if (!_loaded) return
+        var parts = []
+        for (var i = 0; i < windowsModel.count; i++) {
+            var w = windowsModel.get(i)
+            parts.push(w.value + w.unit)
+        }
+        cfg_chartWindows = parts.join(",")
+    }
+    Component.onCompleted: {
+        var list = Api.parseChartWindows(cfg_chartWindows)
+        for (var i = 0; i < list.length; i++)
+            windowsModel.append({ value: list[i].value, unit: list[i].unit })
+        _loaded = true
+    }
 
     Kirigami.FormLayout {
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: parent.top
-        }
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
@@ -86,6 +116,74 @@ Item {
             valueRole: "value"
             currentIndex: cfg_compactStyle === "tacho" ? 1 : 0
             onActivated: cfg_compactStyle = currentValue
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: i18n("Token history charts:")
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            Repeater {
+                model: windowsModel
+                RowLayout {
+                    required property int index
+                    required property int value
+                    required property string unit
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label { text: i18n("Last") }
+                    QQC2.SpinBox {
+                        from: 1; to: 999
+                        value: parent.value
+                        onValueModified: { windowsModel.setProperty(parent.index, "value", value); configGeneral._syncToCfg() }
+                    }
+                    QQC2.ComboBox {
+                        model: configGeneral._units
+                        textRole: "text"
+                        valueRole: "value"
+                        currentIndex: configGeneral._unitIndex(parent.unit)
+                        onActivated: { windowsModel.setProperty(parent.index, "unit", currentValue); configGeneral._syncToCfg() }
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "list-remove"
+                        enabled: windowsModel.count > 1
+                        QQC2.ToolTip.text: i18n("Remove chart")
+                        QQC2.ToolTip.visible: hovered
+                        onClicked: { windowsModel.remove(parent.index); configGeneral._syncToCfg() }
+                    }
+                }
+            }
+
+            QQC2.Button {
+                icon.name: "list-add"
+                text: i18n("Add chart")
+                onClicked: {
+                    var last = windowsModel.count > 0 ? windowsModel.get(windowsModel.count - 1) : null
+                    windowsModel.append(last && last.unit === "h" ? { value: 3, unit: "d" } : { value: 7, unit: "d" })
+                    configGeneral._syncToCfg()
+                }
+            }
+
+            QQC2.Label {
+                text: i18n("Each chart shows token usage over its lookback window (min 30 minutes, max 31 days).")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.6
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: i18n("Chart layout:")
+            enabled: windowsModel.count > 1
+            model: [
+                { value: "stacked", text: i18n("Show all charts") },
+                { value: "tabs", text: i18n("One chart with switcher") }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: cfg_chartLayout === "tabs" ? 1 : 0
+            onActivated: cfg_chartLayout = currentValue
         }
 
         QQC2.CheckBox {

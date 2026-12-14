@@ -7,4 +7,9 @@ ConfigModel {
         icon: "configure"
         source: "configGeneral.qml"
     }
+    ConfigCategory {
+        name: i18n("Layout")
+        icon: "view-list-details"
+        source: "configLayout.qml"
+    }
 }

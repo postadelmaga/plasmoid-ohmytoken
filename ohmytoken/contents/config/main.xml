@@ -40,5 +40,18 @@
         <entry name="enablePi" type="Bool">
             <default>true</default>
         </entry>
+        <!-- Token history charts: comma-separated lookback windows, e.g. "12h,3d,2w"
+             (units: m, h, d, w; max 31d) -->
+        <entry name="chartWindows" type="String">
+            <default>12h</default>
+        </entry>
+        <!-- "stacked": show every chart; "tabs": one chart with a window switcher -->
+        <entry name="chartLayout" type="String">
+            <default>stacked</default>
+        </entry>
+        <!-- Section order/visibility per tab (JSON, see code/layout.js); empty = defaults -->
+        <entry name="sectionLayout" type="String">
+            <default></default>
+        </entry>
     </group>
 </kcfg>

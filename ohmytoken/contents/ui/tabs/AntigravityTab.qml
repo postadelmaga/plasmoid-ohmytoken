@@ -5,6 +5,7 @@ import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
 
 import "../../code/formatters.js" as Api
+import "../../code/layout.js" as Lay
 import "../charts"
 import "../components"
 
@@ -12,6 +13,8 @@ Flickable {
     id: agTab
 
     required property var appRoot
+    // Section order/visibility from the layout editor
+    readonly property var _lay: Lay.resolve(appRoot.sectionLayout, "antigravity")
 
     contentWidth: width
     contentHeight: agCol.implicitHeight + Kirigami.Units.largeSpacing
@@ -19,13 +22,17 @@ Flickable {
     flickableDirection: Flickable.VerticalFlick
     QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: scrollBar; policy: QQC2.ScrollBar.AsNeeded }
 
-    ColumnLayout {
+    GridLayout {
         id: agCol
         width: parent.width - Kirigami.Units.smallSpacing - (scrollBar.visible ? scrollBar.width : 0)
-        spacing: Kirigami.Units.mediumSpacing
+        columns: 1
+        columnSpacing: 0
+        rowSpacing: Kirigami.Units.mediumSpacing
 
         // Header
         RowLayout {
+            Layout.row: Lay.row(_lay, "header", 0)
+            visible: Lay.shown(_lay, "header")
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
 
@@ -52,7 +59,8 @@ Flickable {
 
         // Not running
         PlasmaComponents.Label {
-            visible: !appRoot.agOk
+            Layout.row: Lay.row(_lay, "header", 1)
+            visible: Lay.shown(_lay, "header") && (!appRoot.agOk)
             text: i18n("Google Antigravity (agy) not running.")
             wrapMode: Text.Wrap; opacity: 0.6; Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing; horizontalAlignment: Text.AlignHCenter
@@ -60,7 +68,8 @@ Flickable {
 
         // Token Stats (like Prompt Stats in Claude)
         ColumnLayout {
-            visible: appRoot.agOk
+            Layout.row: Lay.row(_lay, "stats", 0)
+            visible: Lay.shown(_lay, "stats") && (appRoot.agOk)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Usage") }
             GridLayout {
@@ -74,7 +83,8 @@ Flickable {
 
         // ── Available credits (prompt / flow) ──
         ColumnLayout {
-            visible: appRoot.agOk && (appRoot.agPromptCreditsMax > 0 || appRoot.agFlowCreditsMax > 0)
+            Layout.row: Lay.row(_lay, "credits", 0)
+            visible: Lay.shown(_lay, "credits") && (appRoot.agOk && (appRoot.agPromptCreditsMax > 0 || appRoot.agFlowCreditsMax > 0))
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Available Credits") }
             GridLayout {
@@ -124,7 +134,8 @@ Flickable {
 
         // ── Dashboard: Credits Ring | Tachometer | Today Ring ──
         ColumnLayout {
-            visible: appRoot.agOk
+            Layout.row: Lay.row(_lay, "dashboard", 0)
+            visible: Lay.shown(_lay, "dashboard") && (appRoot.agOk)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
 
@@ -204,21 +215,22 @@ Flickable {
             }
         }
 
-        // 12h Chart
-        Item {
-            visible: appRoot.agOk && appRoot.agFineTokens.length > 0; Layout.fillWidth: true
-            Layout.preferredHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
+        // Token history (configurable lookback windows)
+        TokenHistory {
+            Layout.row: Lay.row(_lay, "history", 0)
+            visible: Lay.shown(_lay, "history") && (appRoot.agOk)
+            Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            ColumnLayout {
-                anchors.fill: parent; spacing: Kirigami.Units.smallSpacing
-                SectionHeader { text: i18n("12h") }
-                HourlyChart { Layout.fillWidth: true; Layout.fillHeight: true; rawData: appRoot.agFineTokens; bucketMinutes: 5 }
-            }
+            points: appRoot.agFinePoints
+            windows: appRoot.chartWindowList
+            layoutMode: appRoot.chartLayout
+            chartHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
         }
 
         // Daily History
         Item {
-            visible: appRoot.agOk && appRoot.agDailyTokens.length > 0; Layout.fillWidth: true
+            Layout.row: Lay.row(_lay, "daily", 0)
+            visible: Lay.shown(_lay, "daily") && (appRoot.agOk && appRoot.agDailyTokens.length > 0); Layout.fillWidth: true
             Layout.preferredHeight: appRoot.onDesktop ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit * 6
             Layout.margins: Kirigami.Units.smallSpacing
             ColumnLayout {
@@ -230,7 +242,8 @@ Flickable {
 
         // Model Quotas — mini rings grid
         ColumnLayout {
-            visible: appRoot.agOk && appRoot.agModels.length > 0
+            Layout.row: Lay.row(_lay, "quotas", 0)
+            visible: Lay.shown(_lay, "quotas") && (appRoot.agOk && appRoot.agModels.length > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Available Limits") }
             GridLayout {
@@ -305,7 +318,8 @@ Flickable {
 
         // Recent Sessions
         ColumnLayout {
-            visible: appRoot.agOk && appRoot.agRecentSessions.length > 0
+            Layout.row: Lay.row(_lay, "recent", 0)
+            visible: Lay.shown(_lay, "recent") && (appRoot.agOk && appRoot.agRecentSessions.length > 0)
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Recent Sessions") }
             Repeater {
@@ -345,11 +359,12 @@ Flickable {
 
         // Footer
         PlasmaComponents.Label {
-            visible: appRoot.agOk
+            Layout.row: Lay.row(_lay, "footer", 0)
+            visible: Lay.shown(_lay, "footer") && (appRoot.agOk)
             text: { var d = new Date(); return i18n("Updated %1", d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)) }
             font.pointSize: Kirigami.Theme.smallFont.pointSize * 1.05; opacity: 0.25
             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; Layout.margins: Kirigami.Units.smallSpacing
         }
-        Item { Layout.fillHeight: true }
+        Item { Layout.fillHeight: true; Layout.row: 9999 }
     }
 }

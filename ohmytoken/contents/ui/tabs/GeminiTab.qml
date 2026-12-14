@@ -5,6 +5,7 @@ import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
 
 import "../../code/formatters.js" as Api
+import "../../code/layout.js" as Lay
 import "../charts"
 import "../components"
 
@@ -12,6 +13,8 @@ Flickable {
     id: geminiTab
 
     required property var appRoot
+    // Section order/visibility from the layout editor
+    readonly property var _lay: Lay.resolve(appRoot.sectionLayout, "gemini")
 
     contentWidth: width
     contentHeight: geminiCol.implicitHeight + Kirigami.Units.largeSpacing
@@ -19,13 +22,17 @@ Flickable {
     flickableDirection: Flickable.VerticalFlick
     QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: scrollBar; policy: QQC2.ScrollBar.AsNeeded }
 
-    ColumnLayout {
+    GridLayout {
         id: geminiCol
         width: parent.width - Kirigami.Units.smallSpacing - (scrollBar.visible ? scrollBar.width : 0)
-        spacing: Kirigami.Units.mediumSpacing
+        columns: 1
+        columnSpacing: 0
+        rowSpacing: Kirigami.Units.mediumSpacing
 
         // Header
         RowLayout {
+            Layout.row: Lay.row(_lay, "header", 0)
+            visible: Lay.shown(_lay, "header")
             Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
             PlasmaComponents.Label {
                 text: {
@@ -43,20 +50,23 @@ Flickable {
 
         // No API key
         PlasmaComponents.Label {
-            visible: appRoot.geminiApiKey === ""
+            Layout.row: Lay.row(_lay, "header", 1)
+            visible: Lay.shown(_lay, "header") && (appRoot.geminiApiKey === "")
             text: i18n("Add your Gemini API key in widget settings.")
             wrapMode: Text.Wrap; opacity: 0.6; Layout.fillWidth: true; Layout.margins: Kirigami.Units.largeSpacing; horizontalAlignment: Text.AlignHCenter
         }
 
         // Error
         PlasmaComponents.Label {
-            visible: appRoot.geminiError !== ""; text: appRoot.geminiError
+            Layout.row: Lay.row(_lay, "header", 2)
+            visible: Lay.shown(_lay, "header") && (appRoot.geminiError !== ""); text: appRoot.geminiError
             color: Kirigami.Theme.negativeTextColor; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
         }
 
         // Rate limited warning
         PlasmaComponents.Label {
-            visible: appRoot.geminiRateLimited
+            Layout.row: Lay.row(_lay, "header", 3)
+            visible: Lay.shown(_lay, "header") && (appRoot.geminiRateLimited)
             text: i18n("Rate limited! Quota exhausted.")
             color: Kirigami.Theme.negativeTextColor; font.weight: Font.DemiBold
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; Layout.margins: Kirigami.Units.smallSpacing
@@ -64,7 +74,8 @@ Flickable {
 
         // Quota Rings
         ColumnLayout {
-            visible: appRoot.geminiOk; Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            Layout.row: Lay.row(_lay, "rings", 0)
+            visible: Lay.shown(_lay, "rings") && (appRoot.geminiOk); Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Rate Limits") }
             DualQuotaRing {
                 Layout.alignment: Qt.AlignHCenter
@@ -78,7 +89,8 @@ Flickable {
 
         // Stats cards
         GridLayout {
-            visible: appRoot.geminiOk; Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
+            Layout.row: Lay.row(_lay, "stats", 0)
+            visible: Lay.shown(_lay, "stats") && (appRoot.geminiOk); Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing
             columns: 2; columnSpacing: Kirigami.Units.smallSpacing; rowSpacing: Kirigami.Units.smallSpacing
             StatCard { label: i18n("Requests"); value: appRoot.geminiReqRemaining.toString(); sub: i18n("remaining"); accent: Kirigami.Theme.highlightColor; Layout.fillWidth: true }
             StatCard { label: i18n("Tokens"); value: Api.formatTokens(appRoot.geminiTokRemaining); sub: i18n("remaining"); accent: Kirigami.Theme.positiveTextColor; Layout.fillWidth: true }
@@ -86,7 +98,8 @@ Flickable {
 
         // Available Models
         ColumnLayout {
-            visible: appRoot.geminiModels.length > 0; Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
+            Layout.row: Lay.row(_lay, "models", 0)
+            visible: Lay.shown(_lay, "models") && (appRoot.geminiModels.length > 0); Layout.fillWidth: true; Layout.margins: Kirigami.Units.smallSpacing; spacing: Kirigami.Units.smallSpacing
             SectionHeader { text: i18n("Available Models") }
             Repeater {
                 model: appRoot.geminiModels
@@ -116,11 +129,12 @@ Flickable {
 
         // Footer
         PlasmaComponents.Label {
-            visible: appRoot.geminiOk
+            Layout.row: Lay.row(_lay, "footer", 0)
+            visible: Lay.shown(_lay, "footer") && (appRoot.geminiOk)
             text: { var d = new Date(); return i18n("Updated %1", d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)) }
             font.pointSize: Kirigami.Theme.smallFont.pointSize * 1.05; opacity: 0.25
             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; Layout.margins: Kirigami.Units.smallSpacing
         }
-        Item { Layout.fillHeight: true }
+        Item { Layout.fillHeight: true; Layout.row: 9999 }
     }
 }

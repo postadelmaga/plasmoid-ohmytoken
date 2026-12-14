@@ -142,7 +142,15 @@ fine_token_map = {}
 models_used = {}
 prompts = {"today": 0, "week": 0, "month": 0, "total": 0}
 
-HOURLY_WINDOW = 12
+# Fine chart lookback in hours (max of all configured chart windows), via --fine-hours
+def _arg_fine_hours(default=12):
+    try:
+        return max(1, min(24 * 31, int(sys.argv[sys.argv.index("--fine-hours") + 1])))
+    except (ValueError, IndexError):
+        return default
+HOURLY_WINDOW = _arg_fine_hours()
+FINE_BUCKET_MIN = 5
+FINE_BUCKET_MS = FINE_BUCKET_MIN * 60 * 1000
 hourly_cutoff_ts = (now_utc - timedelta(hours=HOURLY_WINDOW)).timestamp() * 1000
 
 RATE_WINDOW_SHORT = 5 * 60 * 1000
@@ -150,7 +158,7 @@ RATE_WINDOW_LONG = 30 * 60 * 1000
 rate_cutoff_ts = now_ms - RATE_WINDOW_LONG
 recent_events = []  # [(ts_ms, inp, out, cr, cc)]
 
-def add_tokens_by_ts(ts_ms, inp, out, cr, cc):
+def add_tokens_by_ts(ts_ms, inp, out, cr, cc, fine=True):
     global win_input, win_output
     total_in = inp + cr + cc
     # Daily bucket (local time)
@@ -162,13 +170,10 @@ def add_tokens_by_ts(ts_ms, inp, out, cr, cc):
         daily_token_map[day]["input"] += total_in
         daily_token_map[day]["output"] += out
         # 5-minute bucket (only for recent hours)
-        if ts_ms >= hourly_cutoff_ts:
-            minute = (dt.minute // 5) * 5
-            fine_key = f"{day} {dt.hour:02d}:{minute:02d}"
-            if fine_key not in fine_token_map:
-                fine_token_map[fine_key] = {"input": 0, "output": 0}
-            fine_token_map[fine_key]["input"] += total_in
-            fine_token_map[fine_key]["output"] += out
+        if fine and ts_ms >= hourly_cutoff_ts:
+            fb = fine_token_map.setdefault(int(ts_ms // FINE_BUCKET_MS), [0, 0])
+            fb[0] += total_in
+            fb[1] += out
     except:
         pass
     # Period accumulators — early exit for old timestamps
@@ -217,8 +222,9 @@ def _fast_iso_epoch_ms(ts_str):
     except:
         return 0
 
-def _parse_jsonl_to_days(fpath):
-    """Parse a JSONL file → {day: [inp, out, cr, cc]}."""
+def _parse_jsonl_to_days(fpath, fine_out=None):
+    """Parse a JSONL file → {day: [inp, out, cr, cc]}.
+    If fine_out (dict) is given, also fills it with {5-min slot: [input_total, output]}."""
     days = {}
     try:
         with open(fpath) as jf:
@@ -243,6 +249,9 @@ def _parse_jsonl_to_days(fpath):
                     days[day] = [0, 0, 0, 0]
                 d = days[day]
                 d[0] += m_inp; d[1] += m_out; d[2] += m_cr; d[3] += m_cc
+                if fine_out is not None:
+                    fb = fine_out.setdefault(str(int(ts_ms // FINE_BUCKET_MS)), [0, 0])
+                    fb[0] += m_inp + m_cr + m_cc; fb[1] += m_out
     except:
         pass
     return days
@@ -255,7 +264,17 @@ def _replay_cached_days(days_dict):
             ts_ms = datetime.strptime(day, "%Y-%m-%d").replace(hour=12).timestamp() * 1000
         except:
             continue
-        add_tokens_by_ts(ts_ms, vals[0], vals[1], vals[2], vals[3])
+        add_tokens_by_ts(ts_ms, vals[0], vals[1], vals[2], vals[3], fine=False)
+
+def _replay_cached_fine(fine_dict):
+    """Replay cached 5-min buckets into fine_token_map (within the lookback)."""
+    min_slot = int(hourly_cutoff_ts // FINE_BUCKET_MS)
+    for slot_s, vals in fine_dict.items():
+        slot = int(slot_s)
+        if slot < min_slot:
+            continue
+        fb = fine_token_map.setdefault(slot, [0, 0])
+        fb[0] += vals[0]; fb[1] += vals[1]
 
 def _process_jsonl_cached(fpath):
     """Parse JSONL with file-level cache. Returns True if processed."""
@@ -268,11 +287,13 @@ def _process_jsonl_cached(fpath):
         return False
     cache_key = fpath
     cached = jsonl_cache.get(cache_key)
-    if cached and cached.get("mt") == mt and cached.get("sz") == sz:
+    if cached and cached.get("mt") == mt and cached.get("sz") == sz and "f" in cached:
         _replay_cached_days(cached["d"])
+        _replay_cached_fine(cached["f"])
         return True
-    days = _parse_jsonl_to_days(fpath)
-    jsonl_cache[cache_key] = {"mt": mt, "sz": sz, "d": days}
+    fine = {}
+    days = _parse_jsonl_to_days(fpath, fine)
+    jsonl_cache[cache_key] = {"mt": mt, "sz": sz, "d": days, "f": fine}
     return True
 
 def _process_subagents_cached(proj_path, sid):
@@ -529,19 +550,8 @@ for i in range(7, -1, -1):
     entry = daily_token_map.get(d, {"input": 0, "output": 0})
     daily_tokens.append({"day": d, "input": entry["input"], "output": entry["output"]})
 
-# Fine-grained chart: pre-compute bucket keys in batch
-FINE_BUCKET_MIN = 5
-fine_tokens = []
-base_dt = now_local.replace(second=0, microsecond=0)
-base_minute = (base_dt.minute // FINE_BUCKET_MIN) * FINE_BUCKET_MIN
-base_dt = base_dt.replace(minute=base_minute)
-total_buckets = (HOURLY_WINDOW * 60) // FINE_BUCKET_MIN
-for i in range(total_buckets - 1, -1, -1):
-    dt_b = base_dt - timedelta(minutes=i * FINE_BUCKET_MIN)
-    fine_key = f"{dt_b.strftime('%Y-%m-%d')} {dt_b.hour:02d}:{dt_b.minute:02d}"
-    label = f"{dt_b.hour:02d}:{dt_b.minute:02d}"
-    entry = fine_token_map.get(fine_key, {"input": 0, "output": 0})
-    fine_tokens.append({"t": label, "input": entry["input"], "output": entry["output"]})
+# --- Fine chart: sparse 5-min buckets [epoch_minute, input, output] ---
+fine_points = [[slot * FINE_BUCKET_MIN, v[0], v[1]] for slot, v in sorted(fine_token_map.items())]
 
 # --- Throughput (per-type rates) ---
 # recent_events = [(ts_ms, inp, out, cr, cc), ...]
@@ -617,7 +627,8 @@ print(json.dumps({
         "input_used": win_input, "output_used": win_output,
     },
     "daily_tokens": daily_tokens,
-    "fine_tokens": fine_tokens,
+    "fine_bucket_min": FINE_BUCKET_MIN,
+    "fine_points": fine_points,
     "throughput": {
         "rate_input_5m": round(rate_input_5m), "rate_input_30m": round(rate_input_30m),
         "rate_output_5m": round(rate_output_5m), "rate_output_30m": round(rate_output_30m),
